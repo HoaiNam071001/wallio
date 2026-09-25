@@ -60,6 +60,29 @@ export async function deleteCategory(supabase: Client, id: string): Promise<void
 }
 
 /**
+ * Tổng số tiền của các giao dịch thuộc 1 danh mục trong khoảng ngày — dùng cho màn chi tiết danh
+ * mục. Không cần tách chiều vào/ra như account: category chỉ gắn với transaction type income HOẶC
+ * expense (không bao giờ transfer, xem schema `transaction_category_check`), nên `kind` của category
+ * đã quyết định sẵn ý nghĩa của tổng này.
+ */
+export async function getCategoryFlowTotal(
+  supabase: Client,
+  categoryId: string,
+  startDate: string,
+  endDate: string,
+): Promise<number> {
+  const { data, error } = await supabase
+    .from("transactions")
+    .select("amount")
+    .eq("category_id", categoryId)
+    .gte("transaction_date", startDate)
+    .lte("transaction_date", endDate);
+
+  if (error) throw error;
+  return data.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+}
+
+/**
  * Đánh dấu danh mục mặc định cho một loại (chi tiêu / thu nhập). Mỗi user tối đa 1 danh mục
  * mỗi loại — gỡ cờ cũ trước rồi mới gắn cờ mới, xem `setDefaultAccount`. `id = null` để bỏ.
  */

@@ -10,6 +10,8 @@ export const ROUTES = {
   /** Chi tiết một nguồn tiền: số dư + dòng tiền vào/ra của riêng nguồn đó. */
   accountDetail: (id: string) => `/accounts/${id}`,
   categories: "/categories",
+  /** Chi tiết một danh mục: tổng thu/chi trong kỳ + danh sách giao dịch của riêng danh mục đó. */
+  categoryDetail: (id: string) => `/categories/${id}`,
   reports: "/reports",
   profile: "/profile",
   offline: "/offline",

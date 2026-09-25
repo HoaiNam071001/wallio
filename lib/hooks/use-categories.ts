@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/hooks/use-auth";
 import {
   createCategory,
   deleteCategory,
+  getCategoryFlowTotal,
   listCategories,
   setDefaultCategory,
   updateCategory,
@@ -63,5 +64,15 @@ export function useDeleteCategory() {
   return useMutation({
     mutationFn: (id: string) => deleteCategory(supabase, id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["categories"] }),
+  });
+}
+
+/** Tổng thu/chi của 1 danh mục trong kỳ — dùng cho màn chi tiết danh mục. */
+export function useCategoryFlowTotal(categoryId: string | undefined, startDate: string, endDate: string) {
+  const supabase = useSupabase();
+  return useQuery({
+    queryKey: ["categories", "flow-total", categoryId, startDate, endDate],
+    queryFn: () => getCategoryFlowTotal(supabase, categoryId!, startDate, endDate),
+    enabled: !!categoryId,
   });
 }

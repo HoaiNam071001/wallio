@@ -270,13 +270,15 @@
       "empty": "No data in this period yet.",
       "modeChart": "Chart view",
       "modeCalendar": "Calendar view",
-      "filterAria": "Filter by category/account",
-      "filterModeLabel": "Scope",
+      "filterModeLabel": "Categories & accounts",
       "filterModeAll": "All",
-      "filterModeIncludeCategories": "By category",
-      "filterModeExcludeCategories": "Exclude categories",
-      "filterModeIncludeAccounts": "By account",
-      "filterModeExcludeAccounts": "Exclude accounts"
+      "filterActiveCount": "{{count}} hidden",
+      "categoriesLabel": "Categories",
+      "accountsLabel": "Accounts",
+      "selectAll": "Select all",
+      "deselectAll": "Deselect all",
+      "dayDialogTitle": "Transactions that day",
+      "dayEmpty": "No transactions on this day."
     },
     "comparison": {
       "title": "Category comparison",
@@ -485,6 +487,14 @@
     "tabAll": "All",
     "tabIn": "Money in",
     "tabOut": "Money out",
+    "empty": "No transactions in this date range yet."
+  },
+
+  "categoryDetail": {
+    "title": "Category detail",
+    "notFound": "This category doesn't exist.",
+    "totalIncome": "Total income this period",
+    "totalExpense": "Total expense this period",
     "empty": "No transactions in this date range yet."
   },
 

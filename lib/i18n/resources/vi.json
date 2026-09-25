@@ -270,13 +270,15 @@
       "empty": "Chưa có dữ liệu trong khoảng thời gian này.",
       "modeChart": "Dạng biểu đồ",
       "modeCalendar": "Dạng lịch",
-      "filterAria": "Lọc theo danh mục/nguồn tiền",
-      "filterModeLabel": "Phạm vi tính",
+      "filterModeLabel": "Danh mục & nguồn tiền",
       "filterModeAll": "Tất cả",
-      "filterModeIncludeCategories": "Theo danh mục",
-      "filterModeExcludeCategories": "Ngoại trừ danh mục",
-      "filterModeIncludeAccounts": "Theo nguồn tiền",
-      "filterModeExcludeAccounts": "Ngoại trừ nguồn tiền"
+      "filterActiveCount": "Đã ẩn {{count}} mục",
+      "categoriesLabel": "Danh mục",
+      "accountsLabel": "Nguồn tiền",
+      "selectAll": "Chọn tất cả",
+      "deselectAll": "Bỏ chọn tất cả",
+      "dayDialogTitle": "Giao dịch trong ngày",
+      "dayEmpty": "Không có giao dịch nào trong ngày này."
     },
     "comparison": {
       "title": "So sánh theo danh mục",
@@ -485,6 +487,14 @@
     "tabAll": "Tất cả",
     "tabIn": "Tiền vào",
     "tabOut": "Tiền ra",
+    "empty": "Chưa có giao dịch nào trong khoảng thời gian này."
+  },
+
+  "categoryDetail": {
+    "title": "Chi tiết danh mục",
+    "notFound": "Không tìm thấy danh mục này.",
+    "totalIncome": "Tổng thu trong kỳ",
+    "totalExpense": "Tổng chi trong kỳ",
     "empty": "Chưa có giao dịch nào trong khoảng thời gian này."
   },
 

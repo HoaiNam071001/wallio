@@ -16,17 +16,17 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ACCOUNT_TYPE_META } from "@/components/accounts/account-type";
 import { BalanceAdjustDialog } from "@/components/accounts/balance-adjust-dialog";
 import { TransactionList } from "@/components/transactions/transaction-list";
-import { TransactionDetailDialog } from "@/components/transactions/transaction-detail-dialog";
+import { TransactionActionDialogs } from "@/components/transactions/transaction-action-dialogs";
 import { transactionRowsSkeleton } from "@/lib/skeleton/shapes";
 import { ROUTES } from "@/lib/constants/routes";
 import { useAccountFlowTotals, useAccountsWithBalance } from "@/lib/hooks/use-accounts";
 import { useInfiniteTransactions } from "@/lib/hooks/use-transactions";
+import { useTransactionRowActions } from "@/lib/hooks/use-transaction-row-actions";
 import { useOnlineStatus } from "@/lib/hooks/use-online-status";
 import { normalizeColor, withAlpha } from "@/lib/theme/palette";
 import { getPresetRange, toQueryDate, type DateRangePreset } from "@/lib/utils";
 import { useT } from "@/lib/i18n/use-t";
 import type { AccountFlowDirection } from "@/lib/queries/transactions";
-import type { TransactionWithRelations } from "@/lib/queries/transactions";
 
 type FlowTab = "all" | AccountFlowDirection;
 
@@ -45,8 +45,8 @@ export default function AccountDetailPage() {
   const [preset, setPreset] = useState<DateRangePreset>("month");
   const [customStart, setCustomStart] = useState(() => toQueryDate(getPresetRange("month").start));
   const [customEnd, setCustomEnd] = useState(() => toQueryDate(getPresetRange("month").end));
-  const [viewing, setViewing] = useState<TransactionWithRelations | null>(null);
   const [adjusting, setAdjusting] = useState(false);
+  const actions = useTransactionRowActions();
   const rowsShape = useMemo(() => transactionRowsSkeleton(6), []);
 
   // DateRangeFilter luôn giữ customStart/customEnd khớp với preset đang chọn (kể cả sau khi
@@ -214,7 +214,9 @@ export default function AccountDetailPage() {
             transactions={transactions}
             scope="accounts"
             grouped={false}
-            onView={setViewing}
+            onView={actions.setViewing}
+            onEdit={actions.setEditing}
+            onDelete={actions.setDeleting}
             emptyLabel={t("accountDetail.empty")}
           />
           <div ref={sentinelRef} aria-hidden className="h-px" />
@@ -226,13 +228,7 @@ export default function AccountDetailPage() {
         </>
       )}
 
-      <TransactionDetailDialog
-        transaction={viewing}
-        scope="accounts"
-        open={!!viewing}
-        onOpenChange={(open) => !open && setViewing(null)}
-        editHref={ROUTES.transactions}
-      />
+      <TransactionActionDialogs actions={actions} scope="accounts" />
 
       <BalanceAdjustDialog account={account ?? null} open={adjusting} onOpenChange={setAdjusting} />
     </div>

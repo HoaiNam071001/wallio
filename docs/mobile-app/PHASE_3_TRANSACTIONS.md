@@ -58,7 +58,65 @@ Bố cục theo thứ tự (port `today-hero.tsx` + `transaction-filter.tsx` + `
    IntersectionObserver, tránh tải dư khi cuộn nhanh).
    `TransactionList` có thêm cờ `grouped` (mặc định `true`): đặt `false` để hiện **danh sách phẳng**, bỏ tiêu đề
    ngày và cho mỗi dòng tự hiện ngày của nó — dùng ở màn chi tiết nguồn tiền, nơi cuộn vô tận (PHASE_2 §2.2.3).
-5. Tap vào 1 dòng → dialog/bottom-sheet chi tiết (`TransactionDetailDialog`) với nút Sửa/Xoá.
+5. Tap vào 1 dòng → dialog/bottom-sheet chi tiết (`TransactionDetailDialog`) với nút Sửa/Xoá. Port qua
+   `useTransactionRowActions()` + `TransactionActionDialogs` (PHASE_2 §2.2.3) — cặp hook/component dùng chung
+   cho mọi màn có danh sách giao dịch cần sửa/xoá tại chỗ, Sổ chỉ là 1 trong 4 nơi dùng nó.
+6. Nút icon (`CalendarRange`) cạnh tiêu đề "Các khoản đã ghi" mở modal **"Báo cáo theo ngày"** — xem §3.2b.
+
+## 3.2b Báo cáo theo ngày (modal, mở từ nút ở Sổ) — ⚠️ đã chuyển từ tab Báo cáo sang đây
+
+Trước đây đây là 1 card cố định trong tab Báo cáo (PHASE_4 §4.3); đã chuyển hẳn sang Sổ thu chi vì đây là
+thứ người dùng cần tra cứu nhanh lúc đang xem sổ, không phải một phần cố định của báo cáo tổng hợp. Toàn bộ nội
+dung nằm trong 1 component dùng lại được (`DailyReportContent`, `components/reports/daily-report-content.tsx`)
+— không tự bọc Card/Dialog, nơi gọi tự quyết định hiển thị inline hay trong modal. Ở Sổ, nút `CalendarRange`
+(§3.2 mục 6) mở nó bên trong 1 dialog full nội dung.
+
+`DailyReportContent` tự quản lý **date range riêng** (mặc định preset "Tháng", độc lập với bộ lọc ngày đang
+active ở Sổ) qua chính `DateRangeFilter` dùng chung (PHASE_4 §4.3). Bố cục xếp dọc thành **4 hàng riêng biệt**
+(không nhét nhiều control chung 1 hàng — từng gây bóp/tràn chữ trên màn hình hẹp khi `DateRangeFilter` phải chia
+chỗ với control khác):
+
+1. `DateRangeFilter` — rộng hết hàng, không có gì chung hàng.
+2. Tab con **Chi / Thu / Cả hai** (`view` prop, mặc định "Cả hai") + toggle 2 chế độ hiển thị
+   (`DailyChartModeToggle`) trên cùng 1 hàng, đẩy về 2 đầu — cả 2 đều gọn nên đủ chỗ, giống khuôn card "Theo
+   danh mục" (tiêu đề + `ChartTypeToggle` + tab Chi/Thu chung 1 hàng, PHASE_4 §4.3).
+3. Nút lọc `DailyChartFilterControl` — rộng hết hàng riêng (xem chi tiết bên dưới).
+4. Chart/lịch (`DailyTotalsChart` hoặc `DailyCalendarChart`).
+
+`DailyChartModeToggle` **mặc định "Dạng lịch"** (không phải "Dạng biểu đồ" như bản đầu) — state cục bộ, không
+lưu:
+   - **Dạng biểu đồ** (`DailyTotalsChart`) — Recharts `BarChart`: một cột thu (`var(--income)`) + một cột chi
+     (`var(--expense)`) mỗi ngày. Khoảng dài (preset Năm ≈ 365 ngày) cuộn ngang, mỗi ngày tối thiểu ~28px.
+     **⚠️ Chiều cao cột không ẩn theo tuỳ chọn "ẩn số tiền"** — chỉ nhãn trục Y/tooltip bị che thành "••••••".
+   - **Dạng lịch** (`DailyCalendarChart`) — lịch heatmap: mỗi tháng có dữ liệu vẽ 1 khối lưới 7 cột (Thứ 2 → Chủ
+     nhật), mỗi ô là 1 ngày, tô đậm/nhạt theo độ lớn số tiền so với ngày lớn nhất trong kỳ (1 tông cho
+     income/expense riêng, 2 tông phân cực quanh 0 khi view=both) + số tiền rút gọn (`formatCompact`) hiện giữa
+     ô. **Bấm vào 1 ô mở modal `DayTransactionsDialog`** liệt kê giao dịch đúng ngày đó (tái dùng
+     `TransactionList` + `useTransactionRowActions`/`TransactionActionDialogs`, PHASE_2 §2.2.3 — **sửa/xoá ngay
+     tại chỗ**, không điều hướng sang Sổ). Ẩn số tiền vẫn giữ màu theo cường độ thực, chỉ chữ số bị che thành
+     "••••".
+
+**Nút lọc** (`DailyChartFilterControl`) — rộng hết chiều ngang trên hàng riêng, dựng theo khuôn "hàng cài đặt"
+dùng ở Hồ sơ (`InfoRow`, PHASE_5 §5.1): icon chip vuông bo góc bên trái (đổi màu brand khi đang có lọc), tiêu đề
++ dòng phụ tóm tắt ("Tất cả" hoặc "Đã ẩn N mục") ở giữa, chevron bên phải — thay cho pill 1 dòng chữ nhỏ dồn cục
+của thiết kế đầu. Bấm mở **modal riêng** (Sheet, không phải popover). Model lọc (`DailyTotalsFilter`, xem PHASE_4
+§4.1) là **2 mảng id bị loại** — `excludedCategoryIds`/`excludedAccountIds` — thay vì phải chọn 1 trong nhiều
+"chế độ" như bản đầu: **mặc định coi MỌI danh mục và nguồn tiền đều đang được tính** (2 mảng rỗng), trong modal
+hiện 2 lưới ô (`MultiOptionGrid`, `components/shared/option-grid.tsx` — biến thể multi-select của `OptionGrid`
+dùng trong form ghi giao dịch, cùng kiểu icon-grid 4 cột/6 cột chứ không phải list dọc) — 1 lưới "Danh mục", 1
+lưới "Nguồn tiền", mỗi lưới có dòng tiêu đề dạng "Danh mục (x/y)" + nút chữ "Chọn tất cả"/"Bỏ chọn tất cả" (bật
+tắt cả lưới cùng lúc, tiện khi muốn lọc gần hết chỉ giữ lại 1-2 mục). **Mọi ô đều hiện ở trạng thái "đang chọn"**
+(viền sáng, tên tô màu) ngay từ đầu; bấm vào 1 ô để BỎ riêng ô đó (mờ đi, hết viền) — bấm lại để tính lại. Nhờ
+vậy lọc được **đồng thời cả danh mục lẫn nguồn tiền cùng lúc** (khác thiết kế cũ chỉ chọn được 1 trong 2 loại),
+vd bỏ category "Lương" VÀ account "Tiền mặt" cùng một lần lọc. **Sửa trên draft nội bộ, chỉ có hiệu lực khi bấm
+"Áp dụng"** — đóng modal giữa chừng = huỷ thay đổi, cùng khuôn với `DateRangeFilter`.
+   **⚠️ Bộ lọc này lưu localStorage** (`useDailyChartFilter`, khoá `wallio:dailyChartFilter`, dùng chung khắp
+   nơi mount `DailyReportContent`) — khác hẳn phần lớn filter khác trong app vốn chỉ là state phiên làm việc;
+   đây là lựa chọn có chủ đích để người dùng không phải chọn lại "bỏ lương ra khỏi chart" mỗi lần mở. Đọc/ghi
+   qua `useSyncExternalStore`, tự cache theo raw string để tránh tạo object mới mỗi lần đọc (tránh vòng lặp vô
+   hạn của React khi state không thực sự đổi) — cùng khuôn `useChartType`/`useAmountVisibility`
+   (`lib/hooks/use-chart-type.ts`, `use-amount-visibility.ts`) nhưng đây là filter duy nhất trong app lưu cả
+   object (không phải string/boolean đơn).
 
 ## 3.3 Màn hình Thêm/Sửa giao dịch — quan trọng nhất
 

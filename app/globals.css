@@ -217,4 +217,15 @@
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
+
+  /* Che ký tự bằng CSS thay vì type="password" cho các ô nhập mã PIN 6 số — Chrome/Safari cố tình
+     PHỚT LỜ autocomplete="off" trên input type="password" (để chống site tự ý tắt trình quản lý
+     mật khẩu), nên dù đã gắn autocomplete/data-*-ignore, trình duyệt vẫn hiện gợi ý "mật khẩu mạnh".
+     Dùng type="text" + thuộc tính này thì trình duyệt không còn coi đây là ô mật khẩu nữa. Chỉ có
+     hiệu lực trên các trình duyệt nền WebKit/Blink (Chrome, Safari, Edge...); Firefox không hỗ trợ
+     nên sẽ hiện chữ số thật — chấp nhận được vì PIN chỉ là lớp khoá màn hình tiện lợi, không phải
+     auth thật (xem PinGate). */
+  .pin-mask {
+    -webkit-text-security: disc;
+  }
 }

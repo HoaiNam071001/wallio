@@ -199,39 +199,29 @@ export interface DailyTotalItem {
   expense: number;
 }
 
-/** "all" bỏ qua mọi lọc; include* chỉ tính khoản thuộc danh sách id; exclude* tính mọi khoản
- * TRỪ danh sách id — dùng để loại các khoản cố định (lương, tiền nhà...) khỏi chart cho dễ nhìn
- * biến động còn lại. */
-export type DailyTotalsFilterMode =
-  | "all"
-  | "includeCategories"
-  | "excludeCategories"
-  | "includeAccounts"
-  | "excludeAccounts";
-
+/**
+ * Mọi danh mục/nguồn tiền mặc định coi như đang "chọn" (tính vào chart) — 2 mảng dưới đây chỉ liệt
+ * kê những id bị BỎ chọn (loại khỏi chart), thay vì phải liệt kê những id được chọn. Nhờ vậy lọc
+ * được đồng thời cả danh mục và nguồn tiền (không phải chọn 1 trong 2 kiểu như trước), và mặc định
+ * (2 mảng rỗng) luôn là "tính tất cả" mà không cần biết trước danh sách đầy đủ id.
+ */
 export interface DailyTotalsFilter {
-  mode: DailyTotalsFilterMode;
-  categoryIds?: string[];
-  accountIds?: string[];
+  excludedCategoryIds: string[];
+  excludedAccountIds: string[];
 }
+
+export const EMPTY_DAILY_TOTALS_FILTER: DailyTotalsFilter = {
+  excludedCategoryIds: [],
+  excludedAccountIds: [],
+};
 
 function matchesDailyTotalsFilter(
   row: { category_id: string | null; account_id: string },
   filter: DailyTotalsFilter,
 ): boolean {
-  switch (filter.mode) {
-    case "includeCategories":
-      return !!row.category_id && (filter.categoryIds ?? []).includes(row.category_id);
-    case "excludeCategories":
-      return !row.category_id || !(filter.categoryIds ?? []).includes(row.category_id);
-    case "includeAccounts":
-      return (filter.accountIds ?? []).includes(row.account_id);
-    case "excludeAccounts":
-      return !(filter.accountIds ?? []).includes(row.account_id);
-    case "all":
-    default:
-      return true;
-  }
+  if (row.category_id && filter.excludedCategoryIds.includes(row.category_id)) return false;
+  if (filter.excludedAccountIds.includes(row.account_id)) return false;
+  return true;
 }
 
 /**
@@ -255,7 +245,8 @@ export async function getDailyTotals(
 
   if (error) throw error;
 
-  const rows = filter && filter.mode !== "all" ? data.filter((row) => matchesDailyTotalsFilter(row, filter)) : data;
+  const hasFilter = filter && (filter.excludedCategoryIds.length > 0 || filter.excludedAccountIds.length > 0);
+  const rows = hasFilter ? data.filter((row) => matchesDailyTotalsFilter(row, filter)) : data;
 
   const byDate = new Map<string, DailyTotalItem>();
   for (const row of rows) {

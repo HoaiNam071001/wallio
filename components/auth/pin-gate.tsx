@@ -19,6 +19,7 @@ import {
   isValidPin,
   markPinResetRequested,
   markPinUnlocked,
+  PIN_INPUT_MASK_CLASS,
   PIN_INPUT_NO_SUGGEST_PROPS,
   touchPinUnlock,
 } from "@/lib/utils/pin";
@@ -179,7 +180,7 @@ export function PinGate({ children }: { children: React.ReactNode }) {
                 boxRefs.current[index] = el;
               }}
               autoFocus={index === 0}
-              type="password"
+              type="text"
               inputMode="numeric"
               pattern="\d*"
               maxLength={1}
@@ -190,6 +191,7 @@ export function PinGate({ children }: { children: React.ReactNode }) {
               {...PIN_INPUT_NO_SUGGEST_PROPS}
               className={cn(
                 "aspect-square min-w-0 flex-1 rounded-2xl border bg-card/70 text-center text-xl font-extrabold outline-none focus-visible:ring-4 focus-visible:ring-brand-500/15",
+                PIN_INPUT_MASK_CLASS,
                 error ? "border-destructive" : "border-input",
               )}
             />
@@ -266,13 +268,14 @@ function ResetPinForm({ userId, onDone }: { userId: string | undefined; onDone: 
             <Label htmlFor="reset-pin">{t("profile.pin.newPinLabel")}</Label>
             <Input
               id="reset-pin"
-              type="password"
+              type="text"
               inputMode="numeric"
               maxLength={6}
               autoFocus
               value={pin}
               onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
               placeholder="••••••"
+              className={PIN_INPUT_MASK_CLASS}
               {...PIN_INPUT_NO_SUGGEST_PROPS}
             />
           </div>
@@ -280,12 +283,13 @@ function ResetPinForm({ userId, onDone }: { userId: string | undefined; onDone: 
             <Label htmlFor="reset-pin-confirm">{t("profile.pin.confirmLabel")}</Label>
             <Input
               id="reset-pin-confirm"
-              type="password"
+              type="text"
               inputMode="numeric"
               maxLength={6}
               value={confirmPin}
               onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
               placeholder="••••••"
+              className={PIN_INPUT_MASK_CLASS}
               {...PIN_INPUT_NO_SUGGEST_PROPS}
             />
           </div>

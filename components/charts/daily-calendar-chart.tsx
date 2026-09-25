@@ -53,10 +53,13 @@ export function DailyCalendarChart({
   data,
   scope,
   view = "both",
+  onSelectDay,
 }: {
   data: DailyTotalItem[];
   scope: AmountVisibilityScope;
   view?: DailyChartView;
+  /** Bấm vào 1 ô ngày — dùng để mở modal liệt kê giao dịch của đúng ngày đó. */
+  onSelectDay?: (date: string) => void;
 }) {
   const { t, locale } = useT();
   const dateLocale = locale === "en" ? enUS : vi;
@@ -117,6 +120,7 @@ export function DailyCalendarChart({
                     maxMagnitude={maxMagnitude}
                     dateLocale={dateLocale}
                     t={t}
+                    onSelect={onSelectDay ? () => onSelectDay(dateKey) : undefined}
                   />
                 );
               })}
@@ -137,6 +141,7 @@ function DayCell({
   maxMagnitude,
   dateLocale,
   t,
+  onSelect,
 }: {
   day: Date;
   item: DailyTotalItem;
@@ -145,6 +150,7 @@ function DayCell({
   maxMagnitude: number;
   dateLocale: Locale;
   t: (key: string) => string;
+  onSelect?: () => void;
 }) {
   const value = driverValue(item, view);
   const hue = view === "income" ? "var(--income)" : view === "expense" ? "var(--expense)" : value >= 0 ? "var(--income)" : "var(--expense)";
@@ -157,9 +163,13 @@ function DayCell({
   if (view !== "income") tooltipLines.push(`${t("charts.incomeExpense.expense")}: ${formatCurrency(item.expense)}`);
 
   return (
-    <div
+    <button
+      type="button"
+      onClick={onSelect}
+      disabled={!onSelect}
       className={cn(
-        "flex aspect-square flex-col items-center justify-center gap-0.5 rounded-lg border border-border/50 px-0.5 text-center",
+        "flex aspect-square flex-col items-center justify-center gap-0.5 rounded-lg border border-border/50 px-0.5 text-center transition-transform",
+        onSelect && "cursor-pointer active:scale-95",
         strong ? "text-white" : "text-foreground",
       )}
       style={{ background: value === 0 ? "var(--card)" : `color-mix(in oklab, ${hue} ${pct}%, var(--card))` }}
@@ -175,7 +185,7 @@ function DayCell({
           {visible ? formatCompact(Math.abs(value)) : MASK}
         </span>
       )}
-    </div>
+    </button>
   );
 }
 

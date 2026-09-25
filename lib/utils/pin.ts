@@ -16,17 +16,22 @@ export function isValidPin(pin: string): boolean {
 }
 
 /**
- * Props gắn vào các ô nhập mã PIN 6 số để trình duyệt/trình quản lý mật khẩu (Chrome, Safari,
- * 1Password, LastPass, Bitwarden...) không hiện gợi ý "mật khẩu mạnh" hay tự động điền — đây là
- * mã khoá màn hình dạng số, không phải mật khẩu tài khoản nên các gợi ý đó chỉ gây nhiễu.
+ * Props gắn vào các ô nhập mã PIN 6 số để trình quản lý mật khẩu của trình duyệt/tiện ích
+ * (1Password, LastPass, Bitwarden...) không tự động điền — đây là mã khoá màn hình dạng số, không
+ * phải mật khẩu tài khoản. Luôn dùng kèm `type="text"` + class `PIN_INPUT_MASK_CLASS` (không phải
+ * `type="password"`) — Chrome/Safari cố tình PHỚT LỜ autocomplete trên input type="password" nên
+ * chỉ đặt các thuộc tính này thôi không đủ để tắt gợi ý "mật khẩu mạnh".
  */
 export const PIN_INPUT_NO_SUGGEST_PROPS = {
-  autoComplete: "one-time-code",
+  autoComplete: "off",
   "data-1p-ignore": true,
   "data-lpignore": "true",
   "data-bwignore": true,
   "data-form-type": "other",
 } as const;
+
+/** Che ký tự bằng CSS (định nghĩa ở globals.css) thay cho type="password" — ghép cùng type="text". */
+export const PIN_INPUT_MASK_CLASS = "pin-mask";
 
 /**
  * Trạng thái "đã mở khoá PIN" lưu ở localStorage dưới dạng mốc hoạt động gần nhất.

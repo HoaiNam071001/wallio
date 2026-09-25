@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Plus, Pencil, Star, Tags, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ import {
 import { normalizeColor, withAlpha } from "@/lib/theme/palette";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/use-t";
+import { ROUTES } from "@/lib/constants/routes";
 import type { Category, CategoryKind } from "@/lib/types/database.types";
 
 export default function CategoriesPage() {
@@ -186,16 +188,21 @@ export default function CategoriesPage() {
                 backgroundImage: `linear-gradient(135deg, ${withAlpha(color, 0.14)}, transparent 70%)`,
               }}
             >
-              <EntityIcon icon={category.icon} color={color} />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-bold">{category.name}</span>
-                {category.is_default && (
-                  <span className="flex items-center gap-0.5 text-[11px] font-bold text-brand-700 dark:text-brand-300">
-                    <Star className="size-3 fill-current" />
-                    {t("common.defaultBadge")}
-                  </span>
-                )}
-              </div>
+              <Link
+                href={ROUTES.categoryDetail(category.id)}
+                className="flex min-w-0 flex-1 items-center gap-3"
+              >
+                <EntityIcon icon={category.icon} color={color} />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-bold">{category.name}</span>
+                  {category.is_default && (
+                    <span className="flex items-center gap-0.5 text-[11px] font-bold text-brand-700 dark:text-brand-300">
+                      <Star className="size-3 fill-current" />
+                      {t("common.defaultBadge")}
+                    </span>
+                  )}
+                </div>
+              </Link>
               <div className="flex shrink-0 gap-0.5">
                 <Button
                   variant="ghost"

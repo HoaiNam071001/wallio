@@ -89,7 +89,34 @@ Nội dung:
 - Danh sách giao dịch **để phẳng, không gom theo ngày** (mỗi dòng tự hiện ngày của nó) vì trang dùng **cuộn vô
   tận**: tải thêm trang kế khi ô đánh dấu cuối danh sách sắp lọt vào khung nhìn (web dùng
   `IntersectionObserver`; mobile dùng `onEndReached` của FlatList / `NotificationListener` của ListView).
-- Bấm một dòng mở dialog xem chi tiết; sửa/xoá vẫn làm ở màn Sổ thu chi.
+- Bấm một dòng mở dialog xem chi tiết — **sửa/xoá ngay tại dialog này** (nút Sửa mở form sửa, nút Xoá mở xác
+  nhận xoá), không còn điều hướng sang Sổ thu chi để sửa như thiết kế đầu tiên. Dùng chung
+  `useTransactionRowActions()` + `TransactionActionDialogs` (`lib/hooks/use-transaction-row-actions.ts`,
+  `components/transactions/transaction-action-dialogs.tsx`) — gộp state xem/sửa/xoá + 2 mutation + form sửa +
+  alert xoá thành 1 cặp hook/component dùng chung cho **mọi** màn có danh sách giao dịch muốn sửa/xoá tại chỗ:
+  Sổ thu chi (PHASE_3 §3.2), modal báo cáo theo ngày (PHASE_3 §3.2b), chi tiết nguồn tiền, chi tiết danh mục
+  (§2.2.4). Trước đây các màn "chỉ xem" (chi tiết nguồn tiền, Dashboard) dùng `editHref` để điều hướng sang Sổ —
+  giờ bỏ hẳn `editHref`, mọi nơi sửa/xoá tại chỗ đồng nhất.
+
+### 2.2.4 Màn hình chi tiết danh mục — ⚠️ mới, không có trong spec gốc
+
+Route `/categories/[id]`, cùng khuôn với chi tiết nguồn tiền (§2.2.3) nhưng đơn giản hơn — một danh mục chỉ
+gắn với **một loại giao dịch cố định** (`categories.kind`: income hoặc expense, không bao giờ transfer vì
+transfer luôn có `category_id = null`), nên không cần 3 tab "Tất cả/Vào/Ra" như account. Vào được từ màn
+Categories — bấm vào phần icon + tên của 1 dòng (menu sao/sửa/xoá vẫn là nút riêng, không nằm trong vùng bấm mở
+chi tiết).
+
+Nội dung:
+
+- Header trang: tên danh mục + nhãn loại (Thu nhập/Chi tiêu).
+- Thẻ đầu trang: icon + **tổng thu (hoặc tổng chi) trong kỳ đang lọc** (`getCategoryFlowTotal`,
+  `lib/queries/categories.ts` — chỉ 1 số, không tách vào/ra như account vì category vốn đã 1 chiều), tô màu
+  theo `kind` (xanh income / đỏ expense).
+- Bộ lọc khoảng thời gian dùng chung `DateRangeFilter` (mặc định "Tháng này").
+- Danh sách giao dịch để phẳng, cuộn vô tận — cùng cách làm với chi tiết nguồn tiền (`categoryId` filter có sẵn
+  trong `listTransactions`/`useInfiniteTransactions`, không cần query mới).
+- Bấm một dòng mở dialog xem chi tiết, sửa/xoá tại chỗ — dùng chung `useTransactionRowActions` +
+  `TransactionActionDialogs` như §2.2.3.
 
 ## 2.3 Hiển thị số tiền theo loại account
 
@@ -128,7 +155,8 @@ giao dịch tương ứng ở form transaction), icon, color. Mỗi dòng có th
 chọn; bấm lại nút sao của danh mục đang mặc định để bỏ. Danh sách nên nhóm/tab theo `kind` để dễ quản lý khi nhiều
 danh mục. Không có khái niệm "is_active" hay xoá bị chặn kiểu account — `category_id` trên transaction dùng
 `on delete set null`, nên xoá category không xoá mất giao dịch, chỉ làm giao dịch cũ mất phân loại (hiển thị
-"Không phân loại").
+"Không phân loại"). Bấm vào phần icon + tên của 1 dòng (không phải menu sao/sửa/xoá) mở **màn chi tiết danh
+mục** — xem §2.2.4.
 
 ## 2.6 Vị trí truy cập trên mobile
 

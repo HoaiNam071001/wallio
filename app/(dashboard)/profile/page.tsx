@@ -40,7 +40,13 @@ import { setAllAmountVisibility } from "@/lib/hooks/use-amount-visibility";
 import { useTheme, type Theme } from "@/lib/hooks/use-theme";
 import { useT } from "@/lib/i18n/use-t";
 import type { Locale } from "@/lib/i18n";
-import { clearPinUnlocked, hashPin, isValidPin, PIN_INPUT_NO_SUGGEST_PROPS } from "@/lib/utils/pin";
+import {
+  clearPinUnlocked,
+  hashPin,
+  isValidPin,
+  PIN_INPUT_MASK_CLASS,
+  PIN_INPUT_NO_SUGGEST_PROPS,
+} from "@/lib/utils/pin";
 import { normalizeColor } from "@/lib/theme/palette";
 import { hasPasswordIdentity } from "@/lib/utils/identities";
 import { cn, toQueryDate } from "@/lib/utils";
@@ -445,12 +451,13 @@ function EditAccountInfoModal({
                   <Label htmlFor="pin">{hasPin ? t("profile.pin.newPinLabel") : t("profile.pin.pinLabel")}</Label>
                   <Input
                     id="pin"
-                    type="password"
+                    type="text"
                     inputMode="numeric"
                     maxLength={6}
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     placeholder="••••••"
+                    className={PIN_INPUT_MASK_CLASS}
                     {...PIN_INPUT_NO_SUGGEST_PROPS}
                   />
                 </div>
@@ -458,12 +465,13 @@ function EditAccountInfoModal({
                   <Label htmlFor="pin-confirm">{t("profile.pin.confirmLabel")}</Label>
                   <Input
                     id="pin-confirm"
-                    type="password"
+                    type="text"
                     inputMode="numeric"
                     maxLength={6}
                     value={confirmPin}
                     onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     placeholder="••••••"
+                    className={PIN_INPUT_MASK_CLASS}
                     {...PIN_INPUT_NO_SUGGEST_PROPS}
                   />
                 </div>

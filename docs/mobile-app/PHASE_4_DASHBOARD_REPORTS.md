@@ -16,12 +16,14 @@ getCategoryComparison(currentStart, currentEnd, previousStart, previousEnd, kind
 getDailyTotals(startDate, endDate, filter?): DailyTotalItem[]   // { date, income, expense } — 1 dòng/ngày
 ```
 
-`filter` (tuỳ chọn, `DailyTotalsFilter`): `{ mode, categoryIds?, accountIds? }` — lọc bớt giao dịch trước khi
-gộp theo ngày, dùng cho card "Thu/chi theo ngày" ở §4.3. `mode` là 1 trong 5 giá trị: `"all"` (mặc định, không
-lọc), `"includeCategories"`/`"excludeCategories"` (chỉ tính/loại trừ các `categoryIds` liệt kê),
-`"includeAccounts"`/`"excludeAccounts"` (chỉ tính/loại trừ các `accountIds` liệt kê). Lọc client-side sau khi
-fetch (so khớp `category_id`/`account_id` của từng giao dịch), không đẩy filter xuống query Postgrest — giống
-cách `getCategoryBreakdown` gộp client-side.
+`filter` (tuỳ chọn, `DailyTotalsFilter`): `{ excludedCategoryIds, excludedAccountIds }` — 2 mảng id **bị loại**
+khỏi kết quả gộp theo ngày, dùng cho báo cáo theo ngày ở Sổ thu chi (PHASE_3 §3.2b, trước đây nằm trong tab Báo
+cáo). Mọi danh mục/nguồn tiền mặc định coi như đang tính (2 mảng rỗng = `EMPTY_DAILY_TOTALS_FILTER` = tính tất
+cả) — liệt kê id BỊ loại thay vì id ĐƯỢC chọn, nhờ vậy lọc được đồng thời cả danh mục lẫn nguồn tiền cùng lúc
+(không phải chọn 1 trong nhiều "chế độ" như bản thiết kế đầu tiên). Một giao dịch bị loại nếu `category_id` nằm
+trong `excludedCategoryIds` HOẶC `account_id` nằm trong `excludedAccountIds`. Lọc client-side sau khi fetch (so
+khớp `category_id`/`account_id` của từng giao dịch), không đẩy filter xuống query Postgrest — giống cách
+`getCategoryBreakdown` gộp client-side.
 
 `getCategoryBreakdown`: giao dịch không có category (`category_id = null`) gộp vào nhóm `"uncategorized"` /
 "Không phân loại" — không được rớt mất khỏi biểu đồ.
@@ -88,31 +90,11 @@ Thứ tự bố cục:
   nay"/"Tuần này" khi khoảng đang lọc thật sự trùng ngày/tuần hiện tại, lệch khỏi đó thì hiện ngày/khoảng ngày
   cụ thể.
 - 3 ô tổng nhanh: Thu / Chi / Chênh lệch (net) trong kỳ đã chọn.
-- **Card "Thu/chi theo ngày"** — có 2 chế độ hiển thị, chọn qua toggle 2 nút icon ở góc phải header
-  (`DailyChartModeToggle`, state cục bộ trang Báo cáo, mặc định "Dạng biểu đồ", không lưu):
-  1. **Dạng biểu đồ** (`DailyTotalsChart`, `components/charts/daily-totals-chart.tsx`) — component Recharts
-     `BarChart` thật đầu tiên trong app (trước đó chỉ có donut `CategoryBreakdownChart` dùng Recharts, các
-     "chart" còn lại đều là thanh CSS tự vẽ). Dữ liệu từ `getDailyTotals`, một cột thu (`var(--income)`) + một
-     cột chi (`var(--expense)`) mỗi ngày trong kỳ đang lọc. Khoảng dài (preset Năm ≈ 365 ngày) được bọc trong
-     container cuộn ngang, mỗi ngày giữ tối thiểu ~28px để cột không bị bóp quá hẹp mất khả năng đọc.
-     **⚠️ Chiều cao cột không bị ẩn theo tuỳ chọn "ẩn số tiền"** (`useAmountVisibility`) — giống
-     `IncomeExpenseChart` ở tab Tổng quan, chỉ nhãn trục Y và tooltip bị che thành "••••••", vì độ cao cột vẫn
-     cần thể hiện đúng xu hướng tương đối dù đang ẩn số tuyệt đối.
-  2. **Dạng lịch** (`DailyCalendarChart`, `components/charts/daily-calendar-chart.tsx`) — lịch heatmap: mỗi
-     tháng có dữ liệu trong kỳ đang lọc vẽ thành 1 khối lưới 7 cột (Thứ 2 → Chủ nhật), mỗi ô là 1 ngày, tô màu
-     đậm/nhạt theo độ lớn số tiền so với ngày lớn nhất trong kỳ (thang màu liên tục 1 tông — xanh `--income` khi
-     view=income, đỏ `--expense` khi view=expense; khi view=both dùng chênh lệch thu-chi có dấu, xanh khi dương
-     đỏ khi âm, quanh mốc 0 trung tính) + số tiền rút gọn (`formatCompact`, vd "1,3 Tr") hiện giữa ô, số ngày
-     nhỏ ở góc trên. Ô có `title` (tooltip) hiện ngày đầy đủ + thu/chi chi tiết. Ẩn số tiền vẫn giữ nguyên màu
-     theo cường độ thực, chỉ chữ số bị che thành "••••" — cùng nguyên tắc với chế độ biểu đồ cột.
-  Cả 2 chế độ dùng chung: tab con **Chi / Thu / Cả hai** (`view` prop, mặc định "Cả hai") — cùng vị trí với tab
-  Chi/Thu của card "Theo danh mục" bên dưới, nhưng là state độc lập (đổi tab ở card này không ảnh hưởng card
-  kia); và **nút lọc** (`DailyChartFilterControl`, icon phễu ở header, badge số lượng khi có lọc) mở popover chọn
-  1 trong 5 phạm vi tính (`DailyTotalsFilterMode` ở §4.1): Tất cả / Theo danh mục / Ngoại trừ danh mục / Theo
-  nguồn tiền / Ngoại trừ nguồn tiền — 2 mode sau mỗi loại hiện thêm danh sách checkbox chọn từng category/account
-  cụ thể. Dùng để loại các khoản cố định (vd lương, tiền nhà) ra khỏi chart, dễ nhìn biến động chi tiêu còn lại.
-  **Chỉ là state UI tạm trên trang Báo cáo, không lưu DB** — không có cờ nào lưu ở bảng `categories`/`accounts`,
-  reset về "Tất cả" khi rời trang/tải lại.
+- ⚠️ **Không còn card "Thu/chi theo ngày" trong tab Báo cáo** — đã chuyển sang màn Sổ thu chi (mở qua nút riêng
+  trong modal, không còn nằm cố định trên trang) vì đây là thứ người dùng cần tra cứu nhanh khi đang xem sổ,
+  không phải một phần cố định của báo cáo tổng hợp. Toàn bộ chi tiết (2 chế độ biểu đồ/lịch, filter theo danh
+  mục/nguồn tiền, modal xem giao dịch theo ngày) xem PHASE_3 §3.x "Báo cáo theo ngày" — vẫn dùng chung
+  `getDailyTotals`/`DailyTotalsFilter` ở §4.1.
 - **Biểu đồ theo danh mục**: toggle **tròn (pie/donut) / ngang (bar, mặc định)** — cùng component
   `CategoryBreakdownChart` với Sổ thu chi (`variant` prop), lựa chọn loại chart lưu riêng cho trang Báo cáo
   (`wallio:chartType:reports`, xem PHASE_3 §3.2) — với tab con Chi/Thu để chuyển `kind`.

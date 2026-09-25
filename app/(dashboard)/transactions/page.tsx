@@ -1,43 +1,26 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { NotebookPen, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { CalendarRange, NotebookPen, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   TransactionFilterBar,
   type TransactionFilterState,
 } from "@/components/transactions/transaction-filter";
 import { TransactionList } from "@/components/transactions/transaction-list";
-import { TransactionDetailDialog } from "@/components/transactions/transaction-detail-dialog";
+import { TransactionActionDialogs } from "@/components/transactions/transaction-action-dialogs";
 import { TodayHero } from "@/components/transactions/today-hero";
-import {
-  TransactionForm,
-  type TransactionFormValues,
-} from "@/components/transactions/transaction-form";
+import { DailyReportContent } from "@/components/reports/daily-report-content";
 import { CategoryBreakdownChart } from "@/components/charts/category-breakdown-chart";
 import { ChartTypeToggle } from "@/components/charts/chart-type-toggle";
 import { EmptyState } from "@/components/shared/empty-state";
 import { AmountText } from "@/components/shared/amount-text";
 import { OfflineUnavailable } from "@/components/shared/offline-unavailable";
-import {
-  useInfiniteTransactions,
-  useUpdateTransaction,
-  useDeleteTransaction,
-} from "@/lib/hooks/use-transactions";
+import { useInfiniteTransactions } from "@/lib/hooks/use-transactions";
+import { useTransactionRowActions } from "@/lib/hooks/use-transaction-row-actions";
 import { useCategoryBreakdown, usePeriodTotals } from "@/lib/hooks/use-summary";
 import { useChartType } from "@/lib/hooks/use-chart-type";
 import { useOnlineStatus } from "@/lib/hooks/use-online-status";
@@ -46,7 +29,6 @@ import { getPresetRange, toQueryDate } from "@/lib/utils";
 import { useT } from "@/lib/i18n/use-t";
 import { SkeletonView } from "@/components/ui/skeleton";
 import { transactionRowsSkeleton } from "@/lib/skeleton/shapes";
-import type { TransactionWithRelations } from "@/lib/queries/transactions";
 
 const TODAY = toQueryDate(new Date());
 const DEFAULT_MONTH_RANGE = getPresetRange("month");
@@ -66,12 +48,8 @@ export default function TransactionsPage() {
   const [filter, setFilter] = useState<TransactionFilterState>(DEFAULT_FILTER);
   const [breakdownKind, setBreakdownKind] = useState<"expense" | "income">("expense");
   const [chartType, setChartType] = useChartType("transactions");
-  const [viewing, setViewing] = useState<TransactionWithRelations | null>(null);
-  const [editing, setEditing] = useState<TransactionWithRelations | null>(null);
-  const [deleting, setDeleting] = useState<TransactionWithRelations | null>(null);
-
-  const updateTransaction = useUpdateTransaction();
-  const deleteTransaction = useDeleteTransaction();
+  const [dailyReportOpen, setDailyReportOpen] = useState(false);
+  const actions = useTransactionRowActions();
 
   // DateRangeFilter luôn giữ customStart/customEnd khớp với preset đang chọn (kể cả sau khi
   // bấm nút prev/next điều hướng sang kỳ khác), nên chỉ cần đọc thẳng hai mốc này.
@@ -104,39 +82,6 @@ export default function TransactionsPage() {
         <OfflineUnavailable />
       </div>
     );
-  }
-
-  function handleUpdate(values: TransactionFormValues) {
-    if (!editing) return;
-    updateTransaction.mutate(
-      {
-        id: editing.id,
-        input: {
-          ...values,
-          category_id: values.category_id ?? null,
-          to_account_id: values.to_account_id ?? null,
-          to_amount: values.to_amount ?? null,
-        },
-      },
-      {
-        onSuccess: () => {
-          toast.success(t("transactions.page.toastUpdated"));
-          setEditing(null);
-        },
-        onError: () => toast.error(t("common.genericError")),
-      },
-    );
-  }
-
-  function handleDelete() {
-    if (!deleting) return;
-    deleteTransaction.mutate(deleting.id, {
-      onSuccess: () => {
-        toast.success(t("transactions.page.toastDeleted"));
-        setDeleting(null);
-      },
-      onError: () => toast.error(t("common.genericError")),
-    });
   }
 
   return (
@@ -197,12 +142,22 @@ export default function TransactionsPage() {
         </CardContent>
       </Card>
 
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold">{t("transactions.page.recorded")}</h2>
-        <Button size="sm" onClick={openNewTransactionModal}>
-          <Plus className="size-4" />
-          {t("transactions.page.newEntry")}
-        </Button>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="min-w-0 truncate text-lg font-bold">{t("transactions.page.recorded")}</h2>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t("reports.dailyChart.title")}
+            onClick={() => setDailyReportOpen(true)}
+          >
+            <CalendarRange className="size-4" />
+          </Button>
+          <Button size="sm" onClick={openNewTransactionModal}>
+            <Plus className="size-4" />
+            {t("transactions.page.newEntry")}
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -224,9 +179,9 @@ export default function TransactionsPage() {
           <TransactionList
             transactions={transactions}
             scope="transactions"
-            onView={setViewing}
-            onEdit={setEditing}
-            onDelete={setDeleting}
+            onView={actions.setViewing}
+            onEdit={actions.setEditing}
+            onDelete={actions.setDeleting}
           />
           {hasNextPage && (
             <Button
@@ -241,49 +196,18 @@ export default function TransactionsPage() {
         </>
       )}
 
-      <TransactionDetailDialog
-        transaction={viewing}
-        scope="transactions"
-        open={!!viewing}
-        onOpenChange={(open) => !open && setViewing(null)}
-        onEdit={() => {
-          setEditing(viewing);
-          setViewing(null);
-        }}
-        onDelete={() => {
-          setDeleting(viewing);
-          setViewing(null);
-        }}
-      />
+      <TransactionActionDialogs actions={actions} scope="transactions" />
 
-      <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent>
+      <Dialog open={dailyReportOpen} onOpenChange={setDailyReportOpen}>
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>{t("transactions.page.editTitle")}</DialogTitle>
+            <DialogTitle>{t("reports.dailyChart.title")}</DialogTitle>
           </DialogHeader>
-          {editing && (
-            <TransactionForm
-              defaultValues={editing}
-              onSubmit={handleUpdate}
-              submitting={updateTransaction.isPending}
-              className="min-h-0 flex-1"
-            />
-          )}
+          <DialogBody>
+            <DailyReportContent />
+          </DialogBody>
         </DialogContent>
       </Dialog>
-
-      <AlertDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("transactions.page.deleteTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("transactions.page.deleteDescription")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>{t("common.delete")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
