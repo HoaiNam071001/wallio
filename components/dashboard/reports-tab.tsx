@@ -11,6 +11,9 @@ import { CategoryBreakdownChart } from "@/components/charts/category-breakdown-c
 import { ChartTypeToggle } from "@/components/charts/chart-type-toggle";
 import { AccountBreakdownChart } from "@/components/charts/account-breakdown-chart";
 import { DailyTotalsChart, type DailyChartView } from "@/components/charts/daily-totals-chart";
+import { DailyCalendarChart } from "@/components/charts/daily-calendar-chart";
+import { DailyChartModeToggle, type DailyChartMode } from "@/components/charts/daily-chart-mode-toggle";
+import { DailyChartFilterControl } from "@/components/reports/daily-chart-filter";
 import { CategoryComparisonCard, type ComparisonMode } from "@/components/dashboard/category-comparison-card";
 import { AmountText } from "@/components/shared/amount-text";
 import {
@@ -32,6 +35,7 @@ import {
   toQueryDate,
   type DateRangePreset,
 } from "@/lib/utils";
+import type { DailyTotalsFilter } from "@/lib/queries/summary";
 
 export function ReportsTab() {
   const { t } = useT();
@@ -42,6 +46,8 @@ export function ReportsTab() {
   const [chartType, setChartType] = useChartType("reports");
   const [comparisonMode, setComparisonMode] = useState<ComparisonMode>("previousPeriod");
   const [dailyView, setDailyView] = useState<DailyChartView>("both");
+  const [dailyMode, setDailyMode] = useState<DailyChartMode>("chart");
+  const [dailyFilter, setDailyFilter] = useState<DailyTotalsFilter>({ mode: "all" });
 
   // DateRangeFilter luôn giữ customStart/customEnd khớp với preset đang chọn (kể cả sau khi
   // bấm nút prev/next điều hướng sang kỳ khác), nên chỉ cần đọc thẳng hai mốc này.
@@ -56,7 +62,7 @@ export function ReportsTab() {
   const { data: totals } = usePeriodTotals(startDate, endDate);
   const { data: categoryBreakdown } = useCategoryBreakdown(startDate, endDate, kind);
   const { data: accountBreakdown } = useAccountBreakdown();
-  const { data: dailyTotals } = useDailyTotals(startDate, endDate);
+  const { data: dailyTotals } = useDailyTotals(startDate, endDate, dailyFilter);
   const { data: transactions } = useTransactions({ startDate, endDate });
   const { data: accounts } = useAccounts();
   const { data: categories } = useCategories();
@@ -110,8 +116,14 @@ export function ReportsTab() {
       )}
 
       <Card>
-        <CardHeader className="flex-row items-center justify-between gap-2">
-          <CardTitle className="text-base">{t("reports.dailyChart.title")}</CardTitle>
+        <CardHeader className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="text-base">{t("reports.dailyChart.title")}</CardTitle>
+            <div className="flex items-center gap-1.5">
+              <DailyChartModeToggle value={dailyMode} onChange={setDailyMode} />
+              <DailyChartFilterControl value={dailyFilter} onChange={setDailyFilter} />
+            </div>
+          </div>
           <Tabs value={dailyView} onValueChange={(v) => setDailyView(v as DailyChartView)}>
             <TabsList className="h-9">
               <TabsTrigger value="expense" className="text-xs">
@@ -127,7 +139,11 @@ export function ReportsTab() {
           </Tabs>
         </CardHeader>
         <CardContent>
-          <DailyTotalsChart data={dailyTotals ?? []} scope="reports" view={dailyView} />
+          {dailyMode === "chart" ? (
+            <DailyTotalsChart data={dailyTotals ?? []} scope="reports" view={dailyView} />
+          ) : (
+            <DailyCalendarChart data={dailyTotals ?? []} scope="reports" view={dailyView} />
+          )}
         </CardContent>
       </Card>
 

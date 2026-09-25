@@ -199,27 +199,66 @@ export interface DailyTotalItem {
   expense: number;
 }
 
+/** "all" bỏ qua mọi lọc; include* chỉ tính khoản thuộc danh sách id; exclude* tính mọi khoản
+ * TRỪ danh sách id — dùng để loại các khoản cố định (lương, tiền nhà...) khỏi chart cho dễ nhìn
+ * biến động còn lại. */
+export type DailyTotalsFilterMode =
+  | "all"
+  | "includeCategories"
+  | "excludeCategories"
+  | "includeAccounts"
+  | "excludeAccounts";
+
+export interface DailyTotalsFilter {
+  mode: DailyTotalsFilterMode;
+  categoryIds?: string[];
+  accountIds?: string[];
+}
+
+function matchesDailyTotalsFilter(
+  row: { category_id: string | null; account_id: string },
+  filter: DailyTotalsFilter,
+): boolean {
+  switch (filter.mode) {
+    case "includeCategories":
+      return !!row.category_id && (filter.categoryIds ?? []).includes(row.category_id);
+    case "excludeCategories":
+      return !row.category_id || !(filter.categoryIds ?? []).includes(row.category_id);
+    case "includeAccounts":
+      return (filter.accountIds ?? []).includes(row.account_id);
+    case "excludeAccounts":
+      return !(filter.accountIds ?? []).includes(row.account_id);
+    case "all":
+    default:
+      return true;
+  }
+}
+
 /**
- * Tổng thu/chi theo từng ngày trong khoảng [startDate, endDate], dùng cho biểu đồ cột theo ngày.
- * Lấp đủ mọi ngày kể cả không có giao dịch (income/expense = 0) để trục ngày không bị Recharts
- * tự bỏ qua ngày trống.
+ * Tổng thu/chi theo từng ngày trong khoảng [startDate, endDate], dùng cho biểu đồ cột/lịch theo
+ * ngày. Lấp đủ mọi ngày kể cả không có giao dịch (income/expense = 0) để trục ngày không bị
+ * Recharts tự bỏ qua ngày trống. `filter` cho phép chỉ tính/loại trừ theo danh mục hoặc nguồn tiền
+ * cụ thể (vd bỏ lương, tiền nhà ra khỏi chart để thấy rõ biến động chi tiêu còn lại).
  */
 export async function getDailyTotals(
   supabase: Client,
   startDate: string,
   endDate: string,
+  filter?: DailyTotalsFilter,
 ): Promise<DailyTotalItem[]> {
   const { data, error } = await supabase
     .from("transactions")
-    .select("type, amount, transaction_date")
+    .select("type, amount, transaction_date, category_id, account_id")
     .gte("transaction_date", startDate)
     .lte("transaction_date", endDate)
     .in("type", ["income", "expense"]);
 
   if (error) throw error;
 
+  const rows = filter && filter.mode !== "all" ? data.filter((row) => matchesDailyTotalsFilter(row, filter)) : data;
+
   const byDate = new Map<string, DailyTotalItem>();
-  for (const row of data) {
+  for (const row of rows) {
     const amount = Number(row.amount) || 0;
     const existing = byDate.get(row.transaction_date) ?? {
       date: row.transaction_date,

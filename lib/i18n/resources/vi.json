@@ -186,12 +186,6 @@
       "errorMismatch": "Hai mật khẩu chưa khớp nhau",
       "errorAlreadyRegistered": "Email này đã có tài khoản — thử đăng nhập bằng Google hoặc đăng nhập bằng mật khẩu?",
       "pendingConfirmation": "Đã gửi email xác nhận — kiểm tra hộp thư để hoàn tất đăng ký."
-    },
-    "passwordReminder": {
-      "title": "Bạn chưa đặt mật khẩu đăng nhập",
-      "description": "Tài khoản của bạn hiện chỉ đăng nhập được bằng Google. Đặt thêm mật khẩu để vẫn đăng nhập được bằng email khi cần.",
-      "later": "Để sau",
-      "setNow": "Đặt ngay"
     }
   },
 
@@ -273,7 +267,16 @@
     "dailyChart": {
       "title": "Thu / chi theo ngày",
       "both": "Cả hai",
-      "empty": "Chưa có dữ liệu trong khoảng thời gian này."
+      "empty": "Chưa có dữ liệu trong khoảng thời gian này.",
+      "modeChart": "Dạng biểu đồ",
+      "modeCalendar": "Dạng lịch",
+      "filterAria": "Lọc theo danh mục/nguồn tiền",
+      "filterModeLabel": "Phạm vi tính",
+      "filterModeAll": "Tất cả",
+      "filterModeIncludeCategories": "Theo danh mục",
+      "filterModeExcludeCategories": "Ngoại trừ danh mục",
+      "filterModeIncludeAccounts": "Theo nguồn tiền",
+      "filterModeExcludeAccounts": "Ngoại trừ nguồn tiền"
     },
     "comparison": {
       "title": "So sánh theo danh mục",

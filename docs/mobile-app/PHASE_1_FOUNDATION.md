@@ -65,14 +65,15 @@ await supabase.auth.updateUser({ password }); // đặt/đổi mật khẩu cho 
   tra email" chờ xác nhận. Nếu email đã có tài khoản, Supabase **không báo lỗi thẳng** mà trả về "thành công" với
   `data.user.identities` là mảng rỗng (chống dò email tồn tại) — phải tự suy ra ca này từ `identities.length ===
   0` để hiện thông báo phù hợp, không thể chỉ bắt `error`.
-- **Nhắc đặt mật khẩu cho tài khoản chỉ có Google**: `user.identities` (mảng identity đã liên kết, có sẵn trên
-  object `User` của SDK) chứa `{ provider: "google" }` nhưng chưa có `{ provider: "email" }` cho tới khi user
-  gọi `updateUser({ password })` — helper `hasPasswordIdentity`/`isGoogleOnlyAccount`
-  (`lib/utils/identities.ts`) kiểm tra đúng điều kiện này, port nguyên trạng sang mobile vì chỉ đọc field có sẵn
-  trên `User`, không có phần nào riêng cho web. Web hiện một modal nhắc theo đúng khuôn `PinReminderModal` ở
-  §1.3 (`components/auth/password-reminder-modal.tsx`, dismiss theo ngày qua storage) — mobile nên dựng một màn
-  hình/modal tương đương, và một mục "Đặt mật khẩu đăng nhập" trong màn Hồ sơ (khác PIN 6 số ở §1.3 — mật khẩu
-  này dùng để đăng nhập lại bằng email khi không đăng nhập được Google, không phải khoá màn hình).
+- **Tài khoản chỉ có Google chưa có mật khẩu đăng nhập**: `user.identities` (mảng identity đã liên kết, có sẵn
+  trên object `User` của SDK) chứa `{ provider: "google" }` nhưng chưa có `{ provider: "email" }` cho tới khi
+  user gọi `updateUser({ password })` — helper `hasPasswordIdentity` (`lib/utils/identities.ts`) kiểm tra đúng
+  điều kiện này, port nguyên trạng sang mobile vì chỉ đọc field có sẵn trên `User`, không có phần nào riêng cho
+  web. Web **không** còn modal tự động nhắc đặt mật khẩu nữa (đã bỏ vì nội dung nhắc không chính xác — user vẫn
+  đăng nhập lại được qua Google bình thường dù chưa đặt mật khẩu) — chỉ còn một mục "Mật khẩu đăng nhập" trong
+  màn Hồ sơ > Người dùng (xem PHASE_5, khác mã PIN 6 số ở §1.3 — mật khẩu này dùng để đăng nhập lại bằng email
+  khi không đăng nhập được Google, không phải khoá màn hình), hiện trạng thái đã đặt/chưa đặt và mở modal riêng
+  để đặt/đổi khi bấm vào. Mobile nên theo đúng khuôn này (không cần dựng modal nhắc tự động).
 - Đổi/đặt mật khẩu qua `updateUser` **không yêu cầu nhập lại mật khẩu cũ** (chỉ cần session còn hiệu lực) — cùng
   mức rủi ro với đổi PIN, chấp nhận được cho app cá nhân một người dùng.
 - Chưa có luồng "quên mật khẩu đăng nhập" (`resetPasswordForEmail`) — ngoài phạm vi lúc thêm tính năng này, nếu

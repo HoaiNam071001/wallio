@@ -16,6 +16,19 @@ export function isValidPin(pin: string): boolean {
 }
 
 /**
+ * Props gắn vào các ô nhập mã PIN 6 số để trình duyệt/trình quản lý mật khẩu (Chrome, Safari,
+ * 1Password, LastPass, Bitwarden...) không hiện gợi ý "mật khẩu mạnh" hay tự động điền — đây là
+ * mã khoá màn hình dạng số, không phải mật khẩu tài khoản nên các gợi ý đó chỉ gây nhiễu.
+ */
+export const PIN_INPUT_NO_SUGGEST_PROPS = {
+  autoComplete: "one-time-code",
+  "data-1p-ignore": true,
+  "data-lpignore": "true",
+  "data-bwignore": true,
+  "data-form-type": "other",
+} as const;
+
+/**
  * Trạng thái "đã mở khoá PIN" lưu ở localStorage dưới dạng mốc hoạt động gần nhất.
  *
  * Không dùng sessionStorage được: trên PWA mobile, khi chuyển sang app khác, hệ điều hành

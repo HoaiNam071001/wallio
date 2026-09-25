@@ -186,12 +186,6 @@
       "errorMismatch": "The two passwords don't match",
       "errorAlreadyRegistered": "This email already has an account — try signing in with Google or with your password instead?",
       "pendingConfirmation": "Confirmation email sent — check your inbox to finish signing up."
-    },
-    "passwordReminder": {
-      "title": "You haven't set a login password",
-      "description": "Your account currently only signs in with Google. Set a password so you can still log in by email when you need to.",
-      "later": "Later",
-      "setNow": "Set it now"
     }
   },
 
@@ -273,7 +267,16 @@
     "dailyChart": {
       "title": "Daily income / expense",
       "both": "Both",
-      "empty": "No data in this period yet."
+      "empty": "No data in this period yet.",
+      "modeChart": "Chart view",
+      "modeCalendar": "Calendar view",
+      "filterAria": "Filter by category/account",
+      "filterModeLabel": "Scope",
+      "filterModeAll": "All",
+      "filterModeIncludeCategories": "By category",
+      "filterModeExcludeCategories": "Exclude categories",
+      "filterModeIncludeAccounts": "By account",
+      "filterModeExcludeAccounts": "Exclude accounts"
     },
     "comparison": {
       "title": "Category comparison",

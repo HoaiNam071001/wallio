@@ -1,20 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { format, parseISO } from "date-fns";
+import { vi, enUS } from "date-fns/locale";
 import {
   ChevronRight,
-  Coins,
   Eye,
   EyeOff,
   Home,
   KeyRound,
   Lock,
   LogOut,
+  Pencil,
   SlidersHorizontal,
   ShieldCheck,
   User as UserIcon,
@@ -26,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DateField } from "@/components/ui/date-field";
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/layout/page-header";
 import { EntityIcon } from "@/components/shared/entity-icon";
@@ -40,7 +40,7 @@ import { setAllAmountVisibility } from "@/lib/hooks/use-amount-visibility";
 import { useTheme, type Theme } from "@/lib/hooks/use-theme";
 import { useT } from "@/lib/i18n/use-t";
 import type { Locale } from "@/lib/i18n";
-import { clearPinUnlocked, hashPin, isValidPin } from "@/lib/utils/pin";
+import { clearPinUnlocked, hashPin, isValidPin, PIN_INPUT_NO_SUGGEST_PROPS } from "@/lib/utils/pin";
 import { normalizeColor } from "@/lib/theme/palette";
 import { hasPasswordIdentity } from "@/lib/utils/identities";
 import { cn, toQueryDate } from "@/lib/utils";
@@ -53,15 +53,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Profile } from "@/lib/types/database.types";
+import type { Profile, ProfileUpdate } from "@/lib/types/database.types";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 
-const infoSchema = z.object({
-  display_name: z.string().max(80).optional(),
-  birth_date: z.string().optional(),
-});
-
-type InfoFormValues = z.infer<typeof infoSchema>;
 type ProfileTab = "wallet" | "user";
 
 export default function ProfilePage() {
@@ -89,11 +83,14 @@ export default function ProfilePage() {
         </TabsContent>
 
         <TabsContent value="user" className="flex flex-col gap-4">
-          <ProfileInfoCard profile={profile} onSave={(values) => upsertProfile.mutate(values)} saving={upsertProfile.isPending} />
-          <PinCard hasPin={!!profile?.pin_hash} userId={user?.id} onSave={(pin_hash) => upsertProfile.mutate({ pin_hash, pin_set_at: new Date().toISOString() })} saving={upsertProfile.isPending} />
-          <PasswordCard user={user} />
-          <CurrencyCard profile={profile} onSave={(values) => upsertProfile.mutate(values)} saving={upsertProfile.isPending} />
-          <PreferencesCard />
+          <AccountConfigCard
+            profile={profile}
+            userId={user?.id}
+            onSave={(values) => upsertProfile.mutate(values)}
+            saving={upsertProfile.isPending}
+          />
+          <PasswordConfigCard user={user} />
+          <PreferencesConfigCard />
         </TabsContent>
       </Tabs>
     </div>
@@ -233,164 +230,331 @@ function CategoriesWidgetCard() {
   );
 }
 
-function ProfileInfoCard({
-  profile,
-  onSave,
-  saving,
-}: {
-  profile: { display_name: string | null; birth_date: string | null } | undefined;
-  onSave: (values: InfoFormValues) => void;
-  saving: boolean;
-}) {
-  const { t } = useT();
-  const { register, handleSubmit, reset, watch, setValue } = useForm<InfoFormValues>({
-    resolver: zodResolver(infoSchema),
-    defaultValues: { display_name: "", birth_date: undefined },
-  });
-  const birthDate = watch("birth_date");
-
-  useEffect(() => {
-    if (!profile) return;
-    reset({
-      display_name: profile.display_name ?? "",
-      birth_date: profile.birth_date ?? undefined,
-    });
-  }, [profile, reset]);
-
-  function submit(values: InfoFormValues) {
-    onSave(values);
-    toast.success(t("profile.info.toastSaved"));
-  }
-
+/** Một dòng label/value ở chế độ xem — dùng trong các card config đã gộp (thông tin & bảo mật,
+ * tuỳ chọn) để hiện giá trị hiện tại, sửa qua modal riêng thay vì để form luôn mở trên trang. */
+function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <Card>
-      <CardHeader className="flex-row items-center gap-2">
-        <UserIcon className="size-4.5 text-brand-600" />
-        <CardTitle className="text-base">{t("profile.info.title")}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit(submit)} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="display_name">{t("profile.info.nameLabel")}</Label>
-            <Input id="display_name" placeholder={t("profile.info.namePlaceholder")} {...register("display_name")} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="birth_date">{t("profile.info.birthDateLabel")}</Label>
-            <DateField
-              id="birth_date"
-              value={birthDate ?? ""}
-              max={toQueryDate(new Date())}
-              onChange={(next) => setValue("birth_date", next, { shouldValidate: true })}
-            />
-          </div>
-          <Button type="submit" disabled={saving} className="self-start">
-            {saving ? t("common.saving") : t("profile.info.save")}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+    <div className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="text-sm font-semibold">{value}</span>
+    </div>
   );
 }
 
-function PinCard({
-  hasPin,
+/** Card "Thông tin & bảo mật" — gộp mọi thứ lưu ở bảng profiles (tên, ngày sinh, đơn vị tiền, mã
+ * PIN) thành 1 khối chỉ xem, bấm Sửa mới mở modal chỉnh — đỡ chiếm chỗ bằng nhiều form luôn mở. */
+function AccountConfigCard({
+  profile,
   userId,
   onSave,
   saving,
 }: {
-  hasPin: boolean;
+  profile: Profile | undefined;
   userId: string | undefined;
-  onSave: (pinHash: string) => void;
+  onSave: (values: Omit<ProfileUpdate, "id">) => void;
+  saving: boolean;
+}) {
+  const { t, locale } = useT();
+  const dateLocale = locale === "en" ? enUS : vi;
+  const [open, setOpen] = useState(false);
+  const hasPin = !!profile?.pin_hash;
+  const currencyCode = profile?.currency_code ?? DEFAULT_CURRENCY_CODE;
+  const currencySymbol = profile?.currency_symbol ?? symbolForCurrency(currencyCode);
+
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <UserIcon className="size-4.5 text-brand-600" />
+          <CardTitle className="text-base">{t("profile.info.title")}</CardTitle>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+          <Pencil className="size-3.5" />
+          {t("common.edit")}
+        </Button>
+      </CardHeader>
+      <CardContent className="flex flex-col divide-y divide-border/60">
+        <InfoRow label={t("profile.info.nameLabel")} value={profile?.display_name || "—"} />
+        <InfoRow
+          label={t("profile.info.birthDateLabel")}
+          value={
+            profile?.birth_date ? format(parseISO(profile.birth_date), "dd/MM/yyyy", { locale: dateLocale }) : "—"
+          }
+        />
+        <InfoRow label={t("profile.currency.title")} value={`${t(`currency.${currencyCode}.name`)} (${currencySymbol})`} />
+        <InfoRow
+          label={t("profile.pin.title")}
+          value={
+            hasPin ? (
+              <span className="flex items-center gap-1.5 text-income">
+                <ShieldCheck className="size-4" />
+                {t("profile.pin.hasPinBadge")}
+              </span>
+            ) : (
+              "—"
+            )
+          }
+        />
+      </CardContent>
+      <EditAccountInfoModal
+        open={open}
+        onOpenChange={setOpen}
+        profile={profile}
+        userId={userId}
+        hasPin={hasPin}
+        onSave={onSave}
+        saving={saving}
+      />
+    </Card>
+  );
+}
+
+function EditAccountInfoModal({
+  open,
+  onOpenChange,
+  profile,
+  userId,
+  hasPin,
+  onSave,
+  saving,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  profile: Profile | undefined;
+  userId: string | undefined;
+  hasPin: boolean;
+  onSave: (values: Omit<ProfileUpdate, "id">) => void;
   saving: boolean;
 }) {
   const { t } = useT();
+  const [displayName, setDisplayName] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [currencyCode, setCurrencyCode] = useState(DEFAULT_CURRENCY_CODE);
+  const [currencySymbol, setCurrencySymbol] = useState("");
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  // Nạp lại giá trị đang lưu mỗi lần mở modal (điều chỉnh ngay trong lúc render theo cạnh
+  // open false -> true, không dùng effect — cùng khuôn mẫu CurrencyCard cũ), không đồng bộ liên
+  // tục theo `profile` để tránh ghi đè nội dung người dùng đang gõ dở nếu query refetch lúc modal mở.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setDisplayName(profile?.display_name ?? "");
+      setBirthDate(profile?.birth_date ?? "");
+      setCurrencyCode(profile?.currency_code ?? DEFAULT_CURRENCY_CODE);
+      setCurrencySymbol(profile?.currency_symbol ?? "");
+      setPin("");
+      setConfirmPin("");
+      setError(null);
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
 
-    if (!isValidPin(pin)) {
-      setError(t("profile.pin.errorLength"));
-      return;
-    }
-    if (pin !== confirmPin) {
-      setError(t("profile.pin.errorMismatch"));
-      return;
-    }
-    if (!userId) return;
+    const values: Omit<ProfileUpdate, "id"> = {
+      display_name: displayName.trim() || null,
+      birth_date: birthDate || null,
+      currency_code: currencyCode,
+      currency_symbol: currencySymbol.trim() || null,
+    };
 
-    const hash = await hashPin(pin, userId);
-    onSave(hash);
-    setPin("");
-    setConfirmPin("");
-    toast.success(hasPin ? t("profile.pin.toastChanged") : t("profile.pin.toastSet"));
+    if (pin || confirmPin) {
+      if (!isValidPin(pin)) {
+        setError(t("profile.pin.errorLength"));
+        return;
+      }
+      if (pin !== confirmPin) {
+        setError(t("profile.pin.errorMismatch"));
+        return;
+      }
+      if (!userId) return;
+      values.pin_hash = await hashPin(pin, userId);
+      values.pin_set_at = new Date().toISOString();
+    }
+
+    onSave(values);
+    toast.success(t("profile.info.toastSaved"));
+    onOpenChange(false);
   }
 
   return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("profile.info.title")}</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <form id="account-info-form" onSubmit={submit} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="display_name">{t("profile.info.nameLabel")}</Label>
+              <Input
+                id="display_name"
+                placeholder={t("profile.info.namePlaceholder")}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="birth_date">{t("profile.info.birthDateLabel")}</Label>
+              <DateField id="birth_date" value={birthDate} max={toQueryDate(new Date())} onChange={setBirthDate} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>{t("profile.currency.selectLabel")}</Label>
+              <Select value={currencyCode} onValueChange={setCurrencyCode}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CURRENCIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {t(`currency.${c.code}.name`)} ({c.symbol})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="currency-symbol">{t("profile.currency.customSymbolLabel")}</Label>
+              <Input
+                id="currency-symbol"
+                value={currencySymbol}
+                onChange={(e) => setCurrencySymbol(e.target.value)}
+                placeholder={symbolForCurrency(currencyCode)}
+                maxLength={8}
+              />
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-2xl border border-border/60 p-3">
+              <div className="flex items-center gap-1.5 text-sm font-semibold">
+                <KeyRound className="size-4 text-brand-600" />
+                {t("profile.pin.title")}
+                {hasPin && (
+                  <span className="ml-auto flex items-center gap-1 text-xs font-semibold text-income">
+                    <ShieldCheck className="size-3.5" />
+                    {t("profile.pin.hasPinBadge")}
+                  </span>
+                )}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="pin">{hasPin ? t("profile.pin.newPinLabel") : t("profile.pin.pinLabel")}</Label>
+                  <Input
+                    id="pin"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="••••••"
+                    {...PIN_INPUT_NO_SUGGEST_PROPS}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="pin-confirm">{t("profile.pin.confirmLabel")}</Label>
+                  <Input
+                    id="pin-confirm"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={confirmPin}
+                    onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="••••••"
+                    {...PIN_INPUT_NO_SUGGEST_PROPS}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {error && <p className="text-sm text-destructive">{error}</p>}
+          </form>
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" form="account-info-form" disabled={saving}>
+            {saving ? t("common.saving") : t("common.save")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Mật khẩu đăng nhập (khác mã PIN ở AccountConfigCard — PIN chỉ khoá màn hình, mật khẩu này dùng
+ * để đăng nhập lại bằng email khi không đăng nhập được Google). Tách modal riêng vì đây là hành động
+ * bảo mật khác nhóm với các trường thông tin còn lại. Không yêu cầu nhập lại mật khẩu cũ trước khi
+ * đổi — cùng mức rủi ro với đổi PIN, chấp nhận được vì đây là app cá nhân một người dùng, phiên đã
+ * qua PinGate mới vào được tới đây. */
+function PasswordConfigCard({ user }: { user: SupabaseUser | null }) {
+  const { t } = useT();
+  const hasPassword = hasPasswordIdentity(user);
+  const [open, setOpen] = useState(false);
+
+  return (
     <Card>
-      <CardHeader className="flex-row items-center gap-2">
-        <KeyRound className="size-4.5 text-brand-600" />
-        <CardTitle className="text-base">{t("profile.pin.title")}</CardTitle>
+      <CardHeader className="flex-row items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Lock className="size-4.5 text-brand-600" />
+          <CardTitle className="text-base">{t("profile.password.title")}</CardTitle>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+          <Pencil className="size-3.5" />
+          {hasPassword ? t("profile.password.changePassword") : t("profile.password.setPassword")}
+        </Button>
       </CardHeader>
       <CardContent>
-        {hasPin && (
-          <p className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-income">
-            <ShieldCheck className="size-4" />
-            {t("profile.pin.hasPinBadge")}
-          </p>
-        )}
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="pin">{hasPin ? t("profile.pin.newPinLabel") : t("profile.pin.pinLabel")}</Label>
-              <Input
-                id="pin"
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                placeholder="••••••"
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="pin-confirm">{t("profile.pin.confirmLabel")}</Label>
-              <Input
-                id="pin-confirm"
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                value={confirmPin}
-                onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                placeholder="••••••"
-              />
-            </div>
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" disabled={saving} className="self-start">
-            {saving ? t("common.saving") : hasPin ? t("profile.pin.changePin") : t("profile.pin.setPin")}
-          </Button>
-        </form>
+        <InfoRow
+          label={t("profile.password.title")}
+          value={
+            hasPassword ? (
+              <span className="flex items-center gap-1.5 text-income">
+                <ShieldCheck className="size-4" />
+                {t("profile.password.hasPasswordBadge")}
+              </span>
+            ) : (
+              "—"
+            )
+          }
+        />
       </CardContent>
+      <PasswordEditModal open={open} onOpenChange={setOpen} hasPassword={hasPassword} />
     </Card>
   );
 }
 
-/** Mật khẩu đăng nhập (khác PIN 6 số ở card "Bảo mật" phía trên — PIN chỉ khoá màn hình, mật khẩu
- * này dùng để đăng nhập lại bằng email khi không đăng nhập được Google). Không yêu cầu nhập lại mật
- * khẩu cũ trước khi đổi — cùng mức rủi ro với đổi PIN ở PinCard, chấp nhận được vì đây là app cá nhân
- * một người dùng, phiên đã qua PinGate mới vào được tới đây. */
-function PasswordCard({ user }: { user: SupabaseUser | null }) {
+function PasswordEditModal({
+  open,
+  onOpenChange,
+  hasPassword,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  hasPassword: boolean;
+}) {
   const { t } = useT();
   const supabase = useSupabase();
-  const hasPassword = hasPasswordIdentity(user);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Xoá trắng form mỗi lần mở modal — điều chỉnh trong lúc render theo cạnh open false -> true,
+  // cùng khuôn mẫu ở EditAccountInfoModal.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setPassword("");
+      setConfirmPassword("");
+      setError(null);
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -413,26 +577,18 @@ function PasswordCard({ user }: { user: SupabaseUser | null }) {
       setError(updateError.message);
       return;
     }
-    setPassword("");
-    setConfirmPassword("");
     toast.success(hasPassword ? t("profile.password.toastChanged") : t("profile.password.toastSet"));
+    onOpenChange(false);
   }
 
   return (
-    <Card>
-      <CardHeader className="flex-row items-center gap-2">
-        <Lock className="size-4.5 text-brand-600" />
-        <CardTitle className="text-base">{t("profile.password.title")}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {hasPassword && (
-          <p className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-income">
-            <ShieldCheck className="size-4" />
-            {t("profile.password.hasPasswordBadge")}
-          </p>
-        )}
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{t("profile.password.title")}</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <form id="password-edit-form" onSubmit={submit} className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="account-password">{t("profile.password.newPasswordLabel")}</Label>
               <Input
@@ -453,45 +609,55 @@ function PasswordCard({ user }: { user: SupabaseUser | null }) {
                 onChange={(e) => setConfirmPassword(e.target.value)}
               />
             </div>
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" disabled={saving} className="self-start">
+            {error && <p className="text-sm text-destructive">{error}</p>}
+          </form>
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" form="password-edit-form" disabled={saving}>
             {saving ? t("common.saving") : hasPassword ? t("profile.password.changePassword") : t("profile.password.setPassword")}
           </Button>
-        </form>
-      </CardContent>
-    </Card>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/** Gộp chủ đề / ngôn ngữ / ẩn-hiện số tiền thành 1 card gọn dạng danh sách, thay vì nhiều card riêng — đỡ cuộn dài trên mobile. Đơn vị tiền tách riêng (CurrencyCard) vì cần lưu DB + nút Lưu tường minh. */
-function PreferencesCard() {
-  const { t, locale, setLocale } = useT();
-  const [theme, setTheme] = useTheme();
+/** Card "Tuỳ chọn" — gộp giao diện/ngôn ngữ (lưu local) chỉ xem, bấm Sửa mới mở modal chỉnh.
+ * Ẩn/hiện số tiền vẫn để 2 nút bấm trực tiếp ở đây (không qua modal) vì đó là hành động tức thời
+ * (bấm là áp dụng ngay), không phải một giá trị đang lưu cần "sửa". */
+function PreferencesConfigCard() {
+  const { t, locale } = useT();
+  const [theme] = useTheme();
+  const [open, setOpen] = useState(false);
 
-  const themeOptions: { value: Theme; label: string }[] = [
-    { value: "light", label: t("profile.appearance.light") },
-    { value: "dark", label: t("profile.appearance.dark") },
-    { value: "system", label: t("profile.appearance.system") },
-  ];
-  const localeOptions: { value: Locale; label: string }[] = [
-    { value: "vi", label: t("profile.language.vi") },
-    { value: "en", label: t("profile.language.en") },
-  ];
+  const themeLabel =
+    theme === "light"
+      ? t("profile.appearance.light")
+      : theme === "dark"
+        ? t("profile.appearance.dark")
+        : t("profile.appearance.system");
+  const localeLabel = locale === "en" ? t("profile.language.en") : t("profile.language.vi");
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center gap-2">
-        <SlidersHorizontal className="size-4.5 text-brand-600" />
-        <CardTitle className="text-base">{t("profile.preferences.title")}</CardTitle>
+      <CardHeader className="flex-row items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal className="size-4.5 text-brand-600" />
+          <CardTitle className="text-base">{t("profile.preferences.title")}</CardTitle>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+          <Pencil className="size-3.5" />
+          {t("common.edit")}
+        </Button>
       </CardHeader>
       <CardContent className="flex flex-col gap-3.5">
-        <PreferenceRow label={t("profile.appearance.themeLabel")}>
-          <SegmentedControl value={theme} options={themeOptions} onChange={setTheme} />
-        </PreferenceRow>
-        <PreferenceRow label={t("profile.language.title")}>
-          <SegmentedControl value={locale} options={localeOptions} onChange={setLocale} />
-        </PreferenceRow>
+        <div className="flex flex-col divide-y divide-border/60">
+          <InfoRow label={t("profile.appearance.themeLabel")} value={themeLabel} />
+          <InfoRow label={t("profile.language.title")} value={localeLabel} />
+        </div>
         <PreferenceRow label={t("profile.amountVisibility.title")}>
           <div className="flex gap-1.5">
             <Button
@@ -515,88 +681,50 @@ function PreferencesCard() {
           </div>
         </PreferenceRow>
       </CardContent>
+      <EditPreferencesModal open={open} onOpenChange={setOpen} />
     </Card>
   );
 }
 
-/**
- * Đơn vị tiền dùng để format MỌI số tiền trong app — tách riêng khỏi PreferencesCard (khác các tuỳ chọn
- * local như theme/ngôn ngữ áp dụng ngay) vì đây là dữ liệu lưu DB (profiles.currency_code/currency_symbol),
- * nên cần nút Lưu tường minh (chỉ hiện khi có thay đổi chưa lưu) + toast xác nhận.
- */
-function CurrencyCard({
-  profile,
-  onSave,
-  saving,
+function EditPreferencesModal({
+  open,
+  onOpenChange,
 }: {
-  profile: Pick<Profile, "currency_code" | "currency_symbol"> | undefined;
-  onSave: (values: { currency_code: string; currency_symbol: string | null }) => void;
-  saving: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const { t } = useT();
-  const savedCode = profile?.currency_code ?? DEFAULT_CURRENCY_CODE;
-  const savedSymbol = profile?.currency_symbol ?? "";
+  const { t, locale, setLocale } = useT();
+  const [theme, setTheme] = useTheme();
 
-  const [code, setCode] = useState(savedCode);
-  const [symbol, setSymbol] = useState(savedSymbol);
-
-  // Đồng bộ khi hồ sơ tải xong / đổi từ nơi khác — điều chỉnh ngay trong lúc render, không dùng effect
-  // (giống CurrencyInput), để tránh render thừa.
-  const [lastSaved, setLastSaved] = useState({ code: savedCode, symbol: savedSymbol });
-  if (lastSaved.code !== savedCode || lastSaved.symbol !== savedSymbol) {
-    setLastSaved({ code: savedCode, symbol: savedSymbol });
-    setCode(savedCode);
-    setSymbol(savedSymbol);
-  }
-
-  const isDirty = code !== savedCode || symbol.trim() !== savedSymbol;
-
-  function submit() {
-    onSave({ currency_code: code, currency_symbol: symbol.trim() || null });
-    toast.success(t("profile.currency.toastSaved"));
-  }
+  const themeOptions: { value: Theme; label: string }[] = [
+    { value: "light", label: t("profile.appearance.light") },
+    { value: "dark", label: t("profile.appearance.dark") },
+    { value: "system", label: t("profile.appearance.system") },
+  ];
+  const localeOptions: { value: Locale; label: string }[] = [
+    { value: "vi", label: t("profile.language.vi") },
+    { value: "en", label: t("profile.language.en") },
+  ];
 
   return (
-    <Card>
-      <CardHeader className="flex-row items-center gap-2">
-        <Coins className="size-4.5 text-brand-600" />
-        <CardTitle className="text-base">{t("profile.currency.title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <Label>{t("profile.currency.selectLabel")}</Label>
-          <Select value={code} onValueChange={setCode}>
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CURRENCIES.map((c) => (
-                <SelectItem key={c.code} value={c.code}>
-                  {t(`currency.${c.code}.name`)} ({c.symbol})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="currency-symbol">{t("profile.currency.customSymbolLabel")}</Label>
-          <Input
-            id="currency-symbol"
-            value={symbol}
-            onChange={(e) => setSymbol(e.target.value)}
-            placeholder={symbolForCurrency(code)}
-            maxLength={8}
-          />
-        </div>
-
-        {isDirty && (
-          <Button onClick={submit} disabled={saving} className="self-start">
-            {saving ? t("common.saving") : t("profile.currency.save")}
-          </Button>
-        )}
-      </CardContent>
-    </Card>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{t("profile.preferences.title")}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-4">
+          <PreferenceRow label={t("profile.appearance.themeLabel")}>
+            <SegmentedControl value={theme} options={themeOptions} onChange={setTheme} />
+          </PreferenceRow>
+          <PreferenceRow label={t("profile.language.title")}>
+            <SegmentedControl value={locale} options={localeOptions} onChange={setLocale} />
+          </PreferenceRow>
+        </DialogBody>
+        <DialogFooter>
+          <Button onClick={() => onOpenChange(false)}>{t("common.close")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

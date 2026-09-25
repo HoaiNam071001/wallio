@@ -19,6 +19,7 @@ import {
   isValidPin,
   markPinResetRequested,
   markPinUnlocked,
+  PIN_INPUT_NO_SUGGEST_PROPS,
   touchPinUnlock,
 } from "@/lib/utils/pin";
 import { cn } from "@/lib/utils";
@@ -186,6 +187,7 @@ export function PinGate({ children }: { children: React.ReactNode }) {
               onChange={(event) => handleDigitChange(index, event.target.value)}
               onKeyDown={(event) => handleKeyDown(index, event)}
               onPaste={handlePaste}
+              {...PIN_INPUT_NO_SUGGEST_PROPS}
               className={cn(
                 "aspect-square min-w-0 flex-1 rounded-2xl border bg-card/70 text-center text-xl font-extrabold outline-none focus-visible:ring-4 focus-visible:ring-brand-500/15",
                 error ? "border-destructive" : "border-input",
@@ -271,6 +273,7 @@ function ResetPinForm({ userId, onDone }: { userId: string | undefined; onDone: 
               value={pin}
               onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
               placeholder="••••••"
+              {...PIN_INPUT_NO_SUGGEST_PROPS}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -283,6 +286,7 @@ function ResetPinForm({ userId, onDone }: { userId: string | undefined; onDone: 
               value={confirmPin}
               onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
               placeholder="••••••"
+              {...PIN_INPUT_NO_SUGGEST_PROPS}
             />
           </div>
         </div>

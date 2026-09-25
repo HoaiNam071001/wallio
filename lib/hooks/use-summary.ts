@@ -9,6 +9,7 @@ import {
   getDailyTotals,
   getNetWorthSummary,
   getPeriodTotals,
+  type DailyTotalsFilter,
 } from "@/lib/queries/summary";
 
 export function useNetWorthSummary() {
@@ -53,11 +54,11 @@ export function useCategoryComparison(
   });
 }
 
-export function useDailyTotals(startDate: string, endDate: string) {
+export function useDailyTotals(startDate: string, endDate: string, filter?: DailyTotalsFilter) {
   const supabase = useSupabase();
   return useQuery({
-    queryKey: ["summary", "daily-totals", startDate, endDate],
-    queryFn: () => getDailyTotals(supabase, startDate, endDate),
+    queryKey: ["summary", "daily-totals", startDate, endDate, filter],
+    queryFn: () => getDailyTotals(supabase, startDate, endDate, filter),
   });
 }
 

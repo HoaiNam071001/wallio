@@ -15,26 +15,43 @@ trên cùng, luôn hiện; bên dưới là **2 tab con**:
 
 ### Tab "Cá nhân" (user)
 
-- **Thông tin cá nhân**: `display_name` (text), `birth_date` (date, max = hôm nay). Lưu qua `upsertProfile`.
-- **PIN**: nếu đã có PIN, hiện badge "Đã bật khoá PIN". Form đặt/đổi PIN: 2 ô (PIN mới + xác nhận), validate đúng
-  6 chữ số và khớp nhau, hash rồi lưu `pin_hash` + `pin_set_at`. Đây là nơi **tạo PIN lần đầu** — trước khi có
-  PIN, PIN Gate (PHASE_1 §1.3) không kích hoạt.
-- **Đơn vị tiền** (`CurrencyCard`, tách riêng khỏi Preferences vì lưu DB chứ không phải tuỳ chọn local): dropdown
-  chọn từ danh sách dựng sẵn (`lib/constants/currencies.ts`, ~18 đơn vị hay dùng — VND, USD, EUR, JPY, GBP...),
-  mỗi lựa chọn hiện tên (theo ngôn ngữ đang chọn, khoá i18n `currency.<code>.name`) + ký hiệu mặc định. Bên dưới
-  có ô **ký hiệu tuỳ chỉnh** (`profiles.currency_symbol`) để ghi đè ký hiệu mặc định — để trống thì dùng lại ký
-  hiệu mặc định của đơn vị đang chọn (VND để trống thì ký hiệu vẫn là "₫" như cũ, không đổi hành vi mặc định).
-  Đổi 1 trong 2 ô chỉ cập nhật state cục bộ; nút **Lưu** chỉ hiện khi có thay đổi chưa lưu (so với
-  `profiles.currency_code`/`currency_symbol` hiện tại) — bấm mới ghi `upsertProfile` và hiện toast xác nhận,
-  khác hẳn theme/ngôn ngữ áp dụng ngay không cần xác nhận. Ký hiệu hiệu lực áp dụng cho **mọi nơi hiển thị số
-  tiền trong app** (dashboard, danh sách giao dịch, form nhập, báo cáo...) — chỉ account loại `in_kind` là
-  ngoại lệ, vẫn hiển thị theo `accounts.unit` riêng.
-- **Preferences** (gộp 1 card, không tách 3 card riêng — đỡ dài trên mobile; đều là tuỳ chọn local, áp dụng
-  ngay, không lưu DB):
-  - Theme: segmented control 3 nút Sáng/Tối/Hệ thống.
-  - Ngôn ngữ: segmented control 2 nút Tiếng Việt/English.
-  - Ẩn/hiện số tiền: 2 nút icon (mắt mở/đóng) — **áp dụng cho TẤT CẢ scope cùng lúc** (`setAllAmountVisibility`),
-    khác với nút mắt lẻ ở Today Hero (chỉ đổi 1 scope).
+Mỗi nhóm cấu hình hiện dạng **card chỉ xem (view mode) + nút Sửa mở modal riêng để chỉnh** — không còn form
+luôn mở thường trực trên trang như trước (đỡ chiếm chỗ, đặc biệt trên màn hình nhỏ). Mobile nên theo đúng khuôn
+này: card tóm tắt + bottom sheet/modal cho từng nhóm.
+
+- **Card "Thông tin & bảo mật"** (`AccountConfigCard`, mọi field đều lưu ở bảng `profiles`) — chế độ xem hiện 4
+  dòng label/value:
+  - Tên hiển thị (`display_name`) — "—" nếu chưa đặt.
+  - Ngày sinh (`birth_date`, format `dd/MM/yyyy`) — "—" nếu chưa đặt.
+  - Đơn vị tiền: tên đơn vị (theo ngôn ngữ đang chọn, khoá i18n `currency.<code>.name`) + ký hiệu hiệu lực.
+  - Mã PIN: badge "Đã đặt mật khẩu 6 số" (có icon khiên) nếu `profile.pin_hash` tồn tại, ngược lại "—".
+
+  Bấm **Sửa** mở 1 modal gộp chung để chỉnh cả 4 mục trên trong 1 lần lưu:
+  - `display_name` (text), `birth_date` (date, max = hôm nay).
+  - Đơn vị tiền: dropdown chọn từ danh sách dựng sẵn (`lib/constants/currencies.ts`, ~18 đơn vị hay dùng — VND,
+    USD, EUR, JPY, GBP...) + ô **ký hiệu tuỳ chỉnh** (`profiles.currency_symbol`) ghi đè ký hiệu mặc định — để
+    trống thì dùng lại ký hiệu mặc định của đơn vị đang chọn (VND để trống thì ký hiệu vẫn là "₫" như cũ). Ký
+    hiệu hiệu lực áp dụng cho **mọi nơi hiển thị số tiền trong app** (dashboard, danh sách giao dịch, form nhập,
+    báo cáo...) — chỉ account loại `in_kind` là ngoại lệ, vẫn hiển thị theo `accounts.unit` riêng.
+  - Mã PIN (tuỳ chọn, để trống 2 ô này = giữ nguyên PIN cũ): 2 ô PIN mới + xác nhận, validate đúng 6 chữ số và
+    khớp nhau, hash rồi gộp vào cùng payload lưu (`pin_hash` + `pin_set_at`). Đây là nơi **tạo PIN lần đầu** —
+    trước khi có PIN, PIN Gate (PHASE_1 §1.3) không kích hoạt.
+  - Bấm Lưu: gọi 1 lần `upsertProfile` với toàn bộ payload (tên/ngày sinh/đơn vị tiền, kèm PIN nếu có nhập),
+    toast xác nhận, đóng modal.
+
+- **Card "Mật khẩu đăng nhập"** (`PasswordConfigCard`, tách modal riêng khỏi card trên — đây là hành động bảo
+  mật khác nhóm, thao tác trên `auth.users` qua `updateUser` chứ không phải bảng `profiles`): chế độ xem hiện 1
+  dòng trạng thái (badge "Đã đặt mật khẩu đăng nhập" nếu `hasPasswordIdentity(user)` true, ngược lại "—"). Bấm
+  nút (nhãn đổi theo trạng thái: "Đặt mật khẩu"/"Đổi mật khẩu") mở modal riêng: 2 ô mật khẩu mới + xác nhận, tối
+  thiểu 6 ký tự, khớp nhau → `supabase.auth.updateUser({ password })`, không yêu cầu nhập lại mật khẩu cũ (xem
+  PHASE_1 §1.2). Không còn modal tự động nhắc đặt mật khẩu khi đăng nhập — chỉ còn card này trong Hồ sơ.
+
+- **Card "Tuỳ chọn"** (`PreferencesConfigCard`, tuỳ chọn local áp dụng ngay, không lưu DB): chế độ xem hiện 2
+  dòng label/value (Giao diện: Sáng/Tối/Theo hệ thống; Ngôn ngữ: Tiếng Việt/English) + 2 nút icon ẩn/hiện số
+  tiền đặt **ngay trên card xem, không qua modal** (vì đây là hành động tức thời — bấm là áp dụng ngay cho TẤT
+  CẢ scope cùng lúc qua `setAllAmountVisibility`, không phải một giá trị đang lưu cần "sửa" — khác với nút mắt
+  lẻ ở Today Hero chỉ đổi 1 scope). Bấm **Sửa** mở modal chỉ chứa 2 segmented control (Giao diện 3 nút, Ngôn ngữ
+  2 nút) — đổi là áp dụng ngay, nút trong modal chỉ để đóng lại.
 
 ## 5.2 Ẩn/hiện số tiền theo scope (privacy)
 
