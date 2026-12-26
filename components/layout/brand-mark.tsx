@@ -12,7 +12,7 @@ export function BrandMark({
   return (
     <span
       className={cn(
-        "flex items-center justify-center rounded-2xl bg-white shadow-soft ring-1 ring-brand-200/70",
+        "flex items-center justify-center",
         className,
       )}
       style={{ width: size, height: size }}
@@ -23,7 +23,6 @@ export function BrandMark({
         width={size}
         height={size}
         priority
-        style={{ width: size * 0.78, height: size * 0.78 }}
       />
     </span>
   );
